@@ -53,7 +53,7 @@ func (c *Connector) SetConfig(account *models.Account) error {
 	if err := run("enable commit signing", "--replace-all", "commit.gpgsign", "true"); err != nil {
 		return err
 	}
-	fmt.Println("✅ Commit signing enabled")
+	fmt.Println("🔏 Commit signing enabled")
 	return nil
 }
 

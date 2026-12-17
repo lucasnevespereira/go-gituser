@@ -27,7 +27,7 @@ var schoolCmd = &cobra.Command{
 			logger.PrintWarningReadingAccount(models.SchoolMode)
 			os.Exit(1)
 		} else if err != nil {
-			logger.PrintErrorExecutingMode()
+			logger.PrintError(err)
 			os.Exit(1)
 		}
 	},

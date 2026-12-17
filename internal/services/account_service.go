@@ -6,7 +6,6 @@ import (
 	"github.com/lucasnevespereira/go-gituser/internal/connectors/ssh"
 	"github.com/lucasnevespereira/go-gituser/internal/models"
 	"github.com/lucasnevespereira/go-gituser/internal/storage"
-	"strings"
 )
 
 type IAccountService interface {
@@ -39,16 +38,14 @@ func (s *AccountService) Switch(mode string) error {
 		return models.ErrNoAccountFound
 	}
 
-	// Clear all SSH keys from agent before switching
-	if err := s.ClearAllSSHKeys(); err != nil {
-		// Don't fail the entire operation if SSH clearing fails
-		fmt.Printf("⚠️ Warning: Could not clear SSH keys: %v\n", err)
+	if err := s.git.SetConfig(&targetAccount); err != nil {
+		return err
 	}
 
-	// Set git configuration
-	s.git.SetConfig(&targetAccount)
-
-	// Set SSH key
+	// Don't fail the switch over the SSH agent: Git config is already set.
+	if err := s.ClearAllSSHKeys(); err != nil {
+		fmt.Printf("⚠️ Warning: Could not clear SSH keys: %v\n", err)
+	}
 	if err := s.SwitchSSHKey(&targetAccount); err != nil {
 		fmt.Printf("⚠️  Warning: Could not configure SSH key: %v\n", err)
 	}
@@ -67,9 +64,6 @@ func (s *AccountService) GetSavedAccounts() (*models.Accounts, error) {
 
 func (s *AccountService) GetCurrentGitAccount() *models.Account {
 	currGitAccount := s.git.ReadConfig()
-	currGitAccount.Username = strings.TrimSuffix(currGitAccount.Username, "\n")
-	currGitAccount.Email = strings.TrimSuffix(currGitAccount.Email, "\n")
-	currGitAccount.SigningKeyID = strings.TrimSuffix(currGitAccount.SigningKeyID, "\n")
 
 	savedAccounts, err := s.GetSavedAccounts()
 	if err == nil {

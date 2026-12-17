@@ -41,7 +41,7 @@ func registerCustomModes(accounts *models.Accounts) {
 					if errors.Is(err, models.ErrNoAccountFound) {
 						logger.PrintWarningReadingAccount(mode)
 					} else {
-						logger.PrintErrorExecutingMode()
+						logger.PrintError(err)
 					}
 					os.Exit(1)
 				}

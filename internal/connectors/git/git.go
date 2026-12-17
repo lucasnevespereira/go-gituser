@@ -1,17 +1,17 @@
 package git
 
 import (
+	"errors"
 	"fmt"
-	"github.com/lucasnevespereira/go-gituser/internal/logger"
-	"github.com/lucasnevespereira/go-gituser/internal/models"
 	"os/exec"
-	"runtime"
 	"strings"
+
+	"github.com/lucasnevespereira/go-gituser/internal/models"
 )
 
 type IConnector interface {
 	ReadConfig() *models.Account
-	SetConfig(account *models.Account)
+	SetConfig(account *models.Account) error
 }
 
 type Connector struct{}
@@ -20,118 +20,64 @@ func NewGitConnector() IConnector {
 	return &Connector{}
 }
 
+// ReadConfig returns the global Git identity. Unset keys come back empty.
 func (c *Connector) ReadConfig() *models.Account {
-	var cmdName, cmdEmail, cmdSigningKeyID *exec.Cmd
-
-	if runtime.GOOS == "windows" {
-		cmdName = exec.Command("cmd", "/C", "git config --global user.name")
-		cmdEmail = exec.Command("cmd", "/C", "git config --global user.email")
-		cmdSigningKeyID = exec.Command("cmd", "/C", "git config --global user.signingkey")
-	} else {
-		cmdName = exec.Command("/bin/sh", "-c", "git config --global user.name")
-		cmdEmail = exec.Command("/bin/sh", "-c", "git config --global user.email")
-		cmdSigningKeyID = exec.Command("/bin/sh", "-c", "git config --global user.signingkey")
-	}
-
-	emailBytes, emailBytesErr := cmdEmail.CombinedOutput()
-	if emailBytesErr != nil {
-		logger.PrintErrorExecutingMode()
-	}
-	nameBytes, nameBytesErr := cmdName.CombinedOutput()
-	if nameBytesErr != nil {
-		logger.PrintErrorExecutingMode()
-	}
-
-	// we ignore gpg signing key err, since it is optional
-	cmdSigningKeyIDBytes, _ := cmdSigningKeyID.CombinedOutput()
-
 	return &models.Account{
-		Username:     strings.TrimSpace(string(nameBytes)),
-		Email:        strings.TrimSpace(string(emailBytes)),
-		SigningKeyID: strings.TrimSpace(string(cmdSigningKeyIDBytes)),
+		Username:     get("user.name"),
+		Email:        get("user.email"),
+		SigningKeyID: get("user.signingkey"),
 	}
 }
 
-func (c *Connector) SetConfig(account *models.Account) {
-	c.setConfigName(account.Username)
-	c.setConfigEmail(account.Email)
-	c.setConfigSigningKey(account.SigningKeyID)
+func (c *Connector) SetConfig(account *models.Account) error {
+	// --replace-all also repairs keys that older versions left with several values.
+	if err := run("--replace-all", "user.name", account.Username); err != nil {
+		return err
+	}
+	fmt.Println("👤 " + account.Username + " was set as username")
 
+	if err := run("--replace-all", "user.email", account.Email); err != nil {
+		return err
+	}
+	fmt.Println("📧 " + account.Email + " was set as email")
+
+	if account.SigningKeyID == "" {
+		// A leftover key from the previous account would make `gituser now` miss this one.
+		if err := run("--unset-all", "user.signingkey"); err != nil && exitCode(err) != 5 {
+			return err
+		}
+		return run("--replace-all", "commit.gpgsign", "false")
+	}
+
+	if err := run("--replace-all", "user.signingkey", account.SigningKeyID); err != nil {
+		return err
+	}
+	fmt.Println("🔑 " + account.SigningKeyID + " was set as gpg signing key")
+
+	if err := run("--replace-all", "commit.gpgsign", "true"); err != nil {
+		return err
+	}
+	fmt.Println("✅ Commit signing enabled")
+	return nil
 }
 
-func (c *Connector) setConfigName(name string) {
-	var cmd *exec.Cmd
-	if runtime.GOOS == "windows" {
-		cmd = exec.Command("cmd", "/C", "git config --global user.name "+name)
-	} else {
-		cmdStr := "git config --global user.name " + name
-		cmd = exec.Command("/bin/sh", "-c", cmdStr)
-	}
-	_, err := cmd.CombinedOutput()
+func get(key string) string {
+	out, _ := exec.Command("git", "config", "--global", "--get", key).Output()
+	return strings.TrimSpace(string(out))
+}
+
+func run(args ...string) error {
+	out, err := exec.Command("git", append([]string{"config", "--global"}, args...)...).CombinedOutput()
 	if err != nil {
-		logger.PrintErrorExecutingMode()
+		return fmt.Errorf("git config %s: %w: %s", strings.Join(args, " "), err, strings.TrimSpace(string(out)))
 	}
-	fmt.Println("👤 " + name + " was set as username")
+	return nil
 }
 
-func (c *Connector) setConfigEmail(email string) {
-	var cmd *exec.Cmd
-	if runtime.GOOS == "windows" {
-		cmd = exec.Command("cmd", "/C", "git config --global user.email "+email)
-	} else {
-		cmdStr := "git config --global user.email " + email
-		cmd = exec.Command("/bin/sh", "-c", cmdStr)
+func exitCode(err error) int {
+	var exitErr *exec.ExitError
+	if errors.As(err, &exitErr) {
+		return exitErr.ExitCode()
 	}
-	_, err := cmd.CombinedOutput()
-	if err != nil {
-		logger.PrintErrorExecutingMode()
-	}
-	fmt.Println("📧 " + email + " was set as email")
-}
-
-func (c *Connector) setConfigSigningKey(SigningKeyID string) {
-	// If SigningKeyID is empty, we're not using GPG signing
-	if SigningKeyID == "" {
-		c.setCommitSign(false)
-		return
-	}
-
-	var cmd *exec.Cmd
-	if runtime.GOOS == "windows" {
-		cmd = exec.Command("cmd", "/C", "git config --global user.signingkey "+SigningKeyID)
-	} else {
-		cmdStr := "git config --global user.signingkey " + SigningKeyID
-		cmd = exec.Command("/bin/sh", "-c", cmdStr)
-	}
-	_, err := cmd.CombinedOutput()
-	if err != nil {
-		logger.PrintErrorExecutingMode()
-	}
-	fmt.Println("🔑 " + SigningKeyID + " was set as gpg signing key")
-
-	// Enable commit signing when setting a signing key
-	c.setCommitSign(true)
-}
-
-func (c *Connector) setCommitSign(enable bool) {
-	value := "false"
-	if enable {
-		value = "true"
-	}
-
-	var cmd *exec.Cmd
-	if runtime.GOOS == "windows" {
-		cmd = exec.Command("cmd", "/C", "git config --global commit.gpgsign "+value)
-	} else {
-		cmdStr := "git config --global commit.gpgsign " + value
-		cmd = exec.Command("/bin/sh", "-c", cmdStr)
-	}
-	_, err := cmd.CombinedOutput()
-	if err != nil {
-		logger.PrintErrorExecutingMode()
-	}
-
-	if enable {
-		fmt.Println("✅ Commit signing enabled")
-	}
+	return -1
 }

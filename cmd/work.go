@@ -27,7 +27,7 @@ var workCmd = &cobra.Command{
 			logger.PrintWarningReadingAccount(models.WorkMode)
 			os.Exit(1)
 		} else if err != nil {
-			logger.PrintErrorExecutingMode()
+			logger.PrintError(err)
 			os.Exit(1)
 		}
 	},

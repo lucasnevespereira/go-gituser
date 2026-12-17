@@ -2,11 +2,13 @@ package services
 
 import (
 	"bufio"
+	"errors"
 	"fmt"
 	"github.com/lucasnevespereira/go-gituser/internal/connectors/ssh"
 	"github.com/lucasnevespereira/go-gituser/internal/format"
 	"github.com/lucasnevespereira/go-gituser/internal/logger"
 	"github.com/lucasnevespereira/go-gituser/internal/models"
+	"io"
 	"os"
 	"path/filepath"
 	"sort"
@@ -33,15 +35,28 @@ func NewSetupService(accountService IAccountService) ISetupService {
 		selectOption: func(label string, items []string) (int, error) {
 			prompt := promptui.Select{Label: label, Items: items}
 			index, _, err := prompt.Run()
+			if errors.Is(err, promptui.ErrInterrupt) || errors.Is(err, promptui.ErrEOF) {
+				return 0, models.ErrSetupCancelled
+			}
 			return index, err
 		},
-		readLine: func() (string, error) {
-			line, err := bufio.NewReader(os.Stdin).ReadString('\n')
-			if err != nil && line == "" {
-				return "", err
+		readLine: lineReader(os.Stdin),
+	}
+}
+
+// lineReader reads every answer through one buffer. A new buffer per prompt
+// swallows the lines meant for the next prompts when input is piped.
+func lineReader(r io.Reader) func() (string, error) {
+	in := bufio.NewReader(r)
+	return func() (string, error) {
+		line, err := in.ReadString('\n')
+		if err != nil && line == "" {
+			if errors.Is(err, io.EOF) {
+				return "", models.ErrSetupCancelled
 			}
-			return strings.TrimSpace(line), nil
-		},
+			return "", fmt.Errorf("couldn't read input: %w", err)
+		}
+		return strings.TrimSpace(line), nil
 	}
 }
 
@@ -83,7 +98,7 @@ func (s *SetupService) SetupAccounts() error {
 
 		index, err := s.selectOption("Please choose an account to configure", items)
 		if err != nil {
-			return models.ErrReadingInput
+			return err
 		}
 		if index == cancelIndex {
 			return nil
@@ -100,7 +115,7 @@ func (s *SetupService) SetupAccounts() error {
 			for {
 				fmt.Println("What should this mode be called? (e.g. freelance)")
 				if mode, err = s.readLine(); err != nil {
-					return models.ErrReadingInput
+					return err
 				}
 				if err := models.ValidateCustomMode(mode); err != nil {
 					fmt.Println(err)
@@ -150,7 +165,7 @@ func (s *SetupService) chooseCustomModeToDelete(accounts *models.Accounts) error
 	items := append(append([]string{}, modes...), cancelSelectLabel)
 	index, err := s.selectOption("Select a custom mode to delete", items)
 	if err != nil {
-		return models.ErrReadingInput
+		return err
 	}
 	if index == len(modes) {
 		return nil
@@ -173,7 +188,7 @@ func (s *SetupService) confirmAndDeleteCustomMode(accounts *models.Accounts, mod
 
 	index, err := s.selectOption(fmt.Sprintf("Delete %q from saved accounts?", mode), []string{"No, keep it", "Yes, delete it"})
 	if err != nil {
-		return models.ErrReadingInput
+		return err
 	}
 	if index != 1 {
 		fmt.Println("Deletion cancelled.")
@@ -239,8 +254,8 @@ func (s *SetupService) selectUserAccount(mode string, current models.Account) (m
 			return account, nil
 		}
 	}
-	account.SSHKeyPath = s.setupSSHKeyForAccount(mode, account.Email, sshDiscovery)
-	return account, nil
+	account.SSHKeyPath, err = s.setupSSHKeyForAccount(mode, account.Email, sshDiscovery)
+	return account, err
 }
 
 // ask reads a value, falling back to current on an empty answer.
@@ -253,7 +268,7 @@ func (s *SetupService) ask(question, current string) (string, error) {
 		}
 		input, err := s.readLine()
 		if err != nil {
-			return "", models.ErrReadingInput
+			return "", err
 		}
 		if input != "" {
 			return input, nil
@@ -274,7 +289,7 @@ func (s *SetupService) confirm(question string, def bool) (bool, error) {
 	fmt.Printf("%s %s\n", question, hint)
 	input, err := s.readLine()
 	if err != nil {
-		return false, models.ErrReadingInput
+		return false, err
 	}
 	if input == "" {
 		return def, nil
@@ -282,23 +297,17 @@ func (s *SetupService) confirm(question string, def bool) (bool, error) {
 	return strings.HasPrefix(strings.ToUpper(input), yes), nil
 }
 
-func (s *SetupService) setupSSHKeyForAccount(mode, email string, sshDiscovery ISSHDiscoveryService) string {
+func (s *SetupService) setupSSHKeyForAccount(mode, email string, sshDiscovery ISSHDiscoveryService) (string, error) {
 	fmt.Printf("\n🔑 SSH Key Setup for %s Account\n", format.TitleCase(mode))
 	fmt.Println("=====================================")
-
-	// Ask if user wants to setup SSH
-	var wantsSSH string
-	fmt.Println("Would you like to configure an SSH key for this account? (y/n)")
 	fmt.Println("💡 SSH keys allow secure authentication with GitHub/GitLab without passwords")
-	_, err := fmt.Scanln(&wantsSSH)
+	wantsSSH, err := s.confirm("Would you like to configure an SSH key for this account?", false)
 	if err != nil {
-		logger.PrintErrorReadingInput()
-		return ""
+		return "", err
 	}
-
-	if strings.ToUpper(strings.TrimSpace(wantsSSH)) != yes {
+	if !wantsSSH {
 		fmt.Println("⏭️  Skipping SSH setup for now. You can configure this later by running setup again.")
-		return ""
+		return "", nil
 	}
 
 	// Discover existing SSH keys
@@ -346,7 +355,10 @@ func (s *SetupService) setupSSHKeyForAccount(mode, email string, sshDiscovery IS
 		fmt.Printf("   %d. %s\n", i+1, option)
 	}
 
-	choice := s.getChoice(len(options))
+	choice, err := s.getChoice(len(options))
+	if err != nil {
+		return "", err
+	}
 
 	switch choice {
 	case 1: // Use existing key
@@ -357,19 +369,19 @@ func (s *SetupService) setupSSHKeyForAccount(mode, email string, sshDiscovery IS
 		return s.manualSSHKeyInput()
 	case 4: // Skip
 		fmt.Println("⏭️  Skipping SSH setup. You can configure this later.")
-		return ""
+		return "", nil
 	case 5: // Show guide
 		sshDiscovery.ShowSSHSetupGuide()
-		return s.setupSSHKeyForAccount(mode, email, sshDiscovery) // Recursive call
+		return s.setupSSHKeyForAccount(mode, email, sshDiscovery)
 	default:
-		return ""
+		return "", nil
 	}
 }
 
-func (s *SetupService) selectExistingSSHKey(keys []SSHKeyInfo, sshDiscovery ISSHDiscoveryService) string {
+func (s *SetupService) selectExistingSSHKey(keys []SSHKeyInfo, sshDiscovery ISSHDiscoveryService) (string, error) {
 	if len(keys) == 0 {
 		fmt.Println("No existing SSH keys found.")
-		return ""
+		return "", nil
 	}
 
 	fmt.Println("\nSelect an SSH key:")
@@ -382,7 +394,10 @@ func (s *SetupService) selectExistingSSHKey(keys []SSHKeyInfo, sshDiscovery ISSH
 		}
 	}
 
-	choice := s.getChoice(len(keys))
+	choice, err := s.getChoice(len(keys))
+	if err != nil {
+		return "", err
+	}
 	selectedKey := keys[choice-1]
 
 	// Validate the selected key
@@ -390,7 +405,7 @@ func (s *SetupService) selectExistingSSHKey(keys []SSHKeyInfo, sshDiscovery ISSH
 	if err != nil {
 		fmt.Printf("❌ Error with selected key: %v\n", err)
 		fmt.Println("You can fix this later and update your configuration.")
-		return selectedKey.Path // Still return it for now
+		return selectedKey.Path, nil // Still return it for now
 	}
 
 	fmt.Printf("✅ Selected: %s (%s)\n", filepath.Base(selectedKey.Path), keyInfo.Type)
@@ -410,10 +425,10 @@ func (s *SetupService) selectExistingSSHKey(keys []SSHKeyInfo, sshDiscovery ISSH
 		sshDiscovery.ShowGitHubSetupGuide(publicKeyPath)
 	}
 
-	return selectedKey.Path
+	return selectedKey.Path, nil
 }
 
-func (s *SetupService) generateNewSSHKey(mode, email string, sshDiscovery ISSHDiscoveryService) string {
+func (s *SetupService) generateNewSSHKey(mode, email string, sshDiscovery ISSHDiscoveryService) (string, error) {
 	fmt.Println("\n🆕 Generate New SSH Key")
 	fmt.Println("========================")
 
@@ -428,7 +443,10 @@ func (s *SetupService) generateNewSSHKey(mode, email string, sshDiscovery ISSHDi
 		fmt.Printf("   %d. %s\n", i+1, keyType)
 	}
 
-	typeChoice := s.getChoice(len(keyTypes))
+	typeChoice, err := s.getChoice(len(keyTypes))
+	if err != nil {
+		return "", err
+	}
 
 	var keyType, filename string
 	switch typeChoice {
@@ -442,20 +460,19 @@ func (s *SetupService) generateNewSSHKey(mode, email string, sshDiscovery ISSHDi
 
 	fmt.Printf("\n💡 Suggested filename: %s\n", filename)
 	fmt.Print("Press Enter to use this name, or type a different name: ")
-
-	scanner := bufio.NewScanner(os.Stdin)
-	if scanner.Scan() {
-		input := strings.TrimSpace(scanner.Text())
-		if input != "" {
-			filename = input
-		}
+	input, err := s.readLine()
+	if err != nil {
+		return "", err
+	}
+	if input != "" {
+		filename = input
 	}
 
 	// Generate the key
 	if err := sshDiscovery.GenerateSSHKey(email, keyType, filename); err != nil {
 		fmt.Printf("❌ Failed to generate SSH key: %v\n", err)
 		fmt.Println("You can create SSH keys manually later and update your configuration.")
-		return ""
+		return "", nil
 	}
 
 	homeDir, _ := os.UserHomeDir()
@@ -465,10 +482,10 @@ func (s *SetupService) generateNewSSHKey(mode, email string, sshDiscovery ISSHDi
 	fmt.Println("\n🎉 SSH key generated successfully!")
 	sshDiscovery.ShowGitHubSetupGuide(keyPath + ".pub")
 
-	return keyPath
+	return keyPath, nil
 }
 
-func (s *SetupService) manualSSHKeyInput() string {
+func (s *SetupService) manualSSHKeyInput() (string, error) {
 	fmt.Println("\n📝 Manual SSH Key Path Entry")
 	fmt.Println("==============================")
 
@@ -478,13 +495,12 @@ func (s *SetupService) manualSSHKeyInput() string {
 	fmt.Printf("Enter the full path to your SSH private key:\n")
 	fmt.Printf("(default: %s): ", defaultPath)
 
-	scanner := bufio.NewScanner(os.Stdin)
-	var keyPath string
-	if scanner.Scan() {
-		keyPath = strings.TrimSpace(scanner.Text())
-		if keyPath == "" {
-			keyPath = defaultPath
-		}
+	keyPath, err := s.readLine()
+	if err != nil {
+		return "", err
+	}
+	if keyPath == "" {
+		keyPath = defaultPath
 	}
 
 	// Expand tilde
@@ -496,22 +512,22 @@ func (s *SetupService) manualSSHKeyInput() string {
 	if _, err := os.Stat(keyPath); os.IsNotExist(err) {
 		fmt.Printf("⚠️  File does not exist: %s\n", keyPath)
 		fmt.Println("You can create this key later and update your configuration.")
-		return keyPath // Still return it - user might create it later
+		return keyPath, nil // Still return it - user might create it later
 	}
 
 	fmt.Printf("✅ SSH key path set: %s\n", keyPath)
-	return keyPath
+	return keyPath, nil
 }
 
-func (s *SetupService) getChoice(maxChoice int) int {
-	scanner := bufio.NewScanner(os.Stdin)
+func (s *SetupService) getChoice(maxChoice int) (int, error) {
 	for {
 		fmt.Printf("Enter your choice (1-%d): ", maxChoice)
-		if scanner.Scan() {
-			input := strings.TrimSpace(scanner.Text())
-			if choice, err := strconv.Atoi(input); err == nil && choice >= 1 && choice <= maxChoice {
-				return choice
-			}
+		input, err := s.readLine()
+		if err != nil {
+			return 0, err
+		}
+		if choice, err := strconv.Atoi(input); err == nil && choice >= 1 && choice <= maxChoice {
+			return choice, nil
 		}
 		fmt.Println("❌ Invalid choice. Please try again.")
 	}

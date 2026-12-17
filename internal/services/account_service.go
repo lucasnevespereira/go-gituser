@@ -6,6 +6,7 @@ import (
 	"github.com/lucasnevespereira/go-gituser/internal/connectors/ssh"
 	"github.com/lucasnevespereira/go-gituser/internal/models"
 	"github.com/lucasnevespereira/go-gituser/internal/storage"
+	"path/filepath"
 )
 
 type IAccountService interface {
@@ -15,7 +16,6 @@ type IAccountService interface {
 	CheckSavedAccount(account *models.Account) (bool, error)
 	SaveAccounts(accounts *models.Accounts) error
 	SwitchSSHKey(account *models.Account) error
-	ClearAllSSHKeys() error
 }
 
 type AccountService struct {
@@ -43,11 +43,9 @@ func (s *AccountService) Switch(mode string) error {
 	}
 
 	// Don't fail the switch over the SSH agent: Git config is already set.
-	if err := s.ClearAllSSHKeys(); err != nil {
-		fmt.Printf("⚠️ Warning: Could not clear SSH keys: %v\n", err)
-	}
+	s.unloadOtherAccountKeys(savedAccounts, targetAccount.SSHKeyPath)
 	if err := s.SwitchSSHKey(&targetAccount); err != nil {
-		fmt.Printf("⚠️  Warning: Could not configure SSH key: %v\n", err)
+		fmt.Printf("⚠️  Warning: %v\n", err)
 	}
 
 	return nil
@@ -115,9 +113,25 @@ func (s *AccountService) SwitchSSHKey(account *models.Account) error {
 		return nil
 	}
 
+	// Adding a loaded key again would ask for its passphrase for nothing.
+	if s.ssh.IsKeyLoaded(account.SSHKeyPath + ".pub") {
+		fmt.Printf("🔑 SSH key %s already in agent\n", filepath.Base(account.SSHKeyPath))
+		return nil
+	}
 	return s.ssh.AddKeyToAgent(account.SSHKeyPath)
 }
 
-func (s *AccountService) ClearAllSSHKeys() error {
-	return s.ssh.ClearAgent()
+// unloadOtherAccountKeys removes the SSH keys of other saved accounts so Git
+// hosts see only the target account's key. Keys gituser doesn't know about stay loaded.
+func (s *AccountService) unloadOtherAccountKeys(accounts *models.Accounts, keep string) {
+	accounts.ForEachConfigured(func(_ string, account models.Account) bool {
+		path := account.SSHKeyPath
+		if path == "" || path == keep || !s.ssh.IsKeyLoaded(path+".pub") {
+			return true
+		}
+		if err := s.ssh.RemoveKeyFromAgent(path); err != nil {
+			fmt.Printf("⚠️  Warning: %v\n", err)
+		}
+		return true
+	})
 }

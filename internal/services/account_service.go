@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"github.com/lucasnevespereira/go-gituser/internal/connectors/git"
 	"github.com/lucasnevespereira/go-gituser/internal/connectors/ssh"
+	"github.com/lucasnevespereira/go-gituser/internal/logger"
 	"github.com/lucasnevespereira/go-gituser/internal/models"
 	"github.com/lucasnevespereira/go-gituser/internal/storage"
 	"path/filepath"
@@ -48,6 +49,7 @@ func (s *AccountService) Switch(mode string) error {
 		fmt.Printf("⚠️  Warning: %v\n", err)
 	}
 
+	logger.PrintSwitched(mode)
 	return nil
 }
 

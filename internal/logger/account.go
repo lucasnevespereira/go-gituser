@@ -82,3 +82,7 @@ func ReadUnsavedGitAccount(account *models.Account) {
 
 	fmt.Println("This account is " + color.YellowString("unsaved") + ". Run <gituser setup> to save it to a " + color.CyanString("mode"))
 }
+
+func PrintSwitched(mode string) {
+	fmt.Println("✅ Switched to " + color.CyanString(mode))
+}

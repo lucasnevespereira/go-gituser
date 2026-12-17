@@ -31,6 +31,9 @@ jobs:
         with:
           go-version-file: go.mod
 
+      - name: Test
+        run: go test ./...
+
       - name: Extract version
         id: version
         run: |
@@ -68,12 +71,13 @@ jobs:
             bin/SHA256SUMS
           generate_release_notes: true
           draft: false
-          prerelease: false
+          prerelease: ${{ contains(steps.version.outputs.tag, '-beta.') }}
 
   homebrew:
     name: Update Homebrew
     needs: release
-    if: ${{ always() && !cancelled() && (github.event_name == 'workflow_dispatch' || needs.release.result == 'success') }}
+    # Beta tags stay off Homebrew. Running the workflow by hand still updates it.
+    if: ${{ always() && !cancelled() && (github.event_name == 'workflow_dispatch' || (needs.release.result == 'success' && !contains(github.ref_name, '-beta.'))) }}
     runs-on: ubuntu-latest
     steps:
       - name: Extract tag

@@ -1,9 +1,11 @@
 package services
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/lucasnevespereira/go-gituser/internal/models"
@@ -270,5 +272,65 @@ func TestSetupAskRequiresValueWithoutCurrent(t *testing.T) {
 	}
 	if username != "Ada Lovelace" {
 		t.Fatalf("username = %q", username)
+	}
+}
+
+func TestLineReaderKeepsBufferedLinesAndCancelsOnEOF(t *testing.T) {
+	read := lineReader(strings.NewReader("first\nsecond"))
+	for _, want := range []string{"first", "second"} {
+		if got, err := read(); err != nil || got != want {
+			t.Fatalf("read = %q, %v; want %q", got, err, want)
+		}
+	}
+	if _, err := read(); !errors.Is(err, models.ErrSetupCancelled) {
+		t.Fatalf("read at EOF = %v, want ErrSetupCancelled", err)
+	}
+}
+
+func TestGetChoiceCancelsOnEOF(t *testing.T) {
+	setup := &SetupService{readLine: lineReader(strings.NewReader("9\n"))}
+	if _, err := setup.getChoice(3); !errors.Is(err, models.ErrSetupCancelled) {
+		t.Fatalf("getChoice at EOF = %v, want ErrSetupCancelled", err)
+	}
+}
+
+func TestSetupNewAccountSkipsSSHOnEnter(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	accountStorage := storage.NewAccountJSONStorage(storage.AccountsStorageFile)
+	setup := NewSetupService(NewAccountService(accountStorage, &testGit{}, &testSSH{})).(*SetupService)
+	setup.selectOption = scriptedSetupSelections(t, []setupSelection{
+		{"Please choose an account to configure", workSelectLabel},
+	})
+	// username, email, use GPG, configure SSH, configure another
+	setup.readLine = scriptedSetupAnswers(t, "Ada", "ada@example.com", "", "", "")
+	if err := setup.SetupAccounts(); err != nil {
+		t.Fatal(err)
+	}
+	saved, err := accountStorage.GetAccounts()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := (models.Account{Username: "Ada", Email: "ada@example.com"}); saved.Work != want {
+		t.Fatalf("saved work account = %+v, want %+v", saved.Work, want)
+	}
+}
+
+func TestSetupCancelMidAccountSavesNothing(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	accountStorage := storage.NewAccountJSONStorage(storage.AccountsStorageFile)
+	setup := NewSetupService(NewAccountService(accountStorage, &testGit{}, &testSSH{})).(*SetupService)
+	setup.selectOption = scriptedSetupSelections(t, []setupSelection{
+		{"Please choose an account to configure", workSelectLabel},
+	})
+	setup.readLine = lineReader(strings.NewReader("Ada\n")) // EOF at the email prompt
+	if err := setup.SetupAccounts(); !errors.Is(err, models.ErrSetupCancelled) {
+		t.Fatalf("SetupAccounts = %v, want ErrSetupCancelled", err)
+	}
+	saved, err := accountStorage.GetAccounts()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved.Work.Username != "" {
+		t.Fatalf("cancelled setup saved %+v", saved.Work)
 	}
 }

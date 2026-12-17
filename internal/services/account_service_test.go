@@ -21,15 +21,20 @@ func (s *testStorage) SaveAccounts(accounts *models.Accounts) error {
 type testGit struct {
 	configured *models.Account
 	current    models.Account
+	err        error
 }
 
 func (g *testGit) ReadConfig() *models.Account {
 	copy := g.current
 	return &copy
 }
-func (g *testGit) SetConfig(account *models.Account) {
+func (g *testGit) SetConfig(account *models.Account) error {
+	if g.err != nil {
+		return g.err
+	}
 	copy := *account
 	g.configured = &copy
+	return nil
 }
 
 type testSSH struct {
@@ -69,6 +74,20 @@ func TestSwitchCustomMode(t *testing.T) {
 	}
 	if saved, err := service.CheckSavedAccount(&models.Account{Username: "freelancer", Email: "freelance@example.com"}); err != nil || !saved {
 		t.Fatalf("custom account not recognized as saved: saved=%v err=%v", saved, err)
+	}
+}
+
+func TestSwitchStopsWhenGitConfigFails(t *testing.T) {
+	accounts := &models.Accounts{Work: models.Account{Username: "worker", Email: "work@example.com", SSHKeyPath: "/tmp/work-key"}}
+	gitErr := errors.New("git config failed")
+	ssh := &testSSH{}
+	service := NewAccountService(&testStorage{accounts}, &testGit{err: gitErr}, ssh)
+
+	if err := service.Switch(models.WorkMode); !errors.Is(err, gitErr) {
+		t.Fatalf("Switch error = %v, want %v", err, gitErr)
+	}
+	if ssh.cleared != 0 || ssh.added != "" {
+		t.Fatalf("SSH agent changed after Git failure: %+v", ssh)
 	}
 }
 

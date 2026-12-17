@@ -27,7 +27,7 @@ var personalCmd = &cobra.Command{
 			logger.PrintWarningReadingAccount(models.PersonalMode)
 			os.Exit(1)
 		} else if err != nil {
-			logger.PrintErrorExecutingMode()
+			logger.PrintError(err)
 			os.Exit(1)
 		}
 	},

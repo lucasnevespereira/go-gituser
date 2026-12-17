@@ -8,15 +8,15 @@ import (
 )
 
 func PrintErrorExecutingMode() {
-	fmt.Fprintf(os.Stderr, color.RedString("error: ")+"%v \n", "something went wrong executing this mode 😭")
+	fmt.Fprintf(os.Stderr, color.RedString("error: ")+"%v\n", "something went wrong executing this mode 😭")
 }
 
 func PrintErrorReadingInput() {
-	fmt.Fprintf(os.Stderr, color.RedString("error: ")+"%v \n", "couldn't understand your input 🤯")
+	fmt.Fprintf(os.Stderr, color.RedString("error: ")+"%v\n", "couldn't understand your input 🤯")
 }
 
 func PrintError(err error) {
-	fmt.Fprintf(os.Stderr, color.RedString("error: ")+"%v \n", err)
+	fmt.Fprintf(os.Stderr, color.RedString("error: ")+"%v\n", err)
 }
 
 func PrintErrorWithMessage(err error, message string) {

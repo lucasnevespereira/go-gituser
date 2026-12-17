@@ -8,7 +8,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
-	"slices"
 	"strings"
 )
 
@@ -36,7 +35,7 @@ func (s *SSHConnector) AddKeyToAgent(keyPath string) error {
 		return nil // no ssh key configured
 	}
 	if err := s.ValidateKeyPath(keyPath); err != nil {
-		return fmt.Errorf("invalid SSH key path: %w", err)
+		return err
 	}
 
 	// Ensure SSH agent is running
@@ -48,7 +47,7 @@ func (s *SSHConnector) AddKeyToAgent(keyPath string) error {
 
 	output, err := cmd.CombinedOutput()
 	if err != nil {
-		return fmt.Errorf("failed to add SSH key to agent: %s", string(output))
+		return fmt.Errorf("couldn't add SSH key %s to agent: %s", filepath.Base(keyPath), strings.TrimSpace(string(output)))
 	}
 
 	fmt.Printf("🔑 SSH key %s added to agent\n", filepath.Base(keyPath))
@@ -64,11 +63,7 @@ func (s *SSHConnector) RemoveKeyFromAgent(keyPath string) error {
 
 	output, err := cmd.CombinedOutput()
 	if err != nil {
-		// Don't treat as error if key wasn't in agent
-		if strings.Contains(string(output), "not found") {
-			return nil
-		}
-		return fmt.Errorf("failed to remove SSH key from agent: %s", string(output))
+		return fmt.Errorf("couldn't remove SSH key %s from agent: %s", filepath.Base(keyPath), strings.TrimSpace(string(output)))
 	}
 
 	fmt.Printf("🗑️ SSH key %s removed from agent\n", filepath.Base(keyPath))
@@ -123,11 +118,23 @@ func (s *SSHConnector) IsKeyLoaded(keyPath string) bool {
 		return false
 	}
 
-	if slices.Contains(keys, pubContent) {
-		return true
+	want := keyID(pubContent)
+	for _, key := range keys {
+		if keyID(key) == want {
+			return true
+		}
 	}
-
 	return false
+}
+
+// keyID drops the comment: the agent can label a key with its file path
+// instead of the comment in the .pub file.
+func keyID(line string) string {
+	fields := strings.Fields(line)
+	if len(fields) < 2 {
+		return line
+	}
+	return fields[0] + " " + fields[1]
 }
 
 func (s *SSHConnector) ValidateKeyPath(keyPath string) error {

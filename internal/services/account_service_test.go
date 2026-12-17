@@ -40,11 +40,16 @@ func (g *testGit) SetConfig(account *models.Account) error {
 type testSSH struct {
 	cleared int
 	added   string
-	loaded  map[string]bool
+	removed []string
+	loaded  map[string]bool // keyed by .pub path, like IsKeyLoaded
 }
 
-func (s *testSSH) AddKeyToAgent(path string) error            { s.added = path; return nil }
-func (s *testSSH) RemoveKeyFromAgent(string) error            { return nil }
+func (s *testSSH) AddKeyToAgent(path string) error { s.added = path; return nil }
+func (s *testSSH) RemoveKeyFromAgent(path string) error {
+	s.removed = append(s.removed, path)
+	delete(s.loaded, path+".pub")
+	return nil
+}
 func (s *testSSH) ListKeysInAgent() ([]string, error)         { return nil, nil }
 func (s *testSSH) ClearAgent() error                          { s.cleared++; return nil }
 func (s *testSSH) IsKeyLoaded(path string) bool               { return s.loaded[path] }
@@ -63,13 +68,13 @@ func TestSwitchCustomMode(t *testing.T) {
 	if err := service.Switch("missing"); !errors.Is(err, models.ErrNoAccountFound) {
 		t.Fatalf("missing mode error = %v", err)
 	}
-	if git.configured != nil || ssh.cleared != 0 {
+	if git.configured != nil || ssh.added != "" {
 		t.Fatal("missing mode changed Git config or SSH agent")
 	}
 	if err := service.Switch("freelance"); err != nil {
 		t.Fatal(err)
 	}
-	if git.configured == nil || git.configured.Username != "freelancer" || ssh.cleared != 1 || ssh.added != "/tmp/freelance-key" {
+	if git.configured == nil || git.configured.Username != "freelancer" || ssh.added != "/tmp/freelance-key" {
 		t.Fatalf("switch did not use custom account: Git=%+v SSH=%+v", git.configured, ssh)
 	}
 	if saved, err := service.CheckSavedAccount(&models.Account{Username: "freelancer", Email: "freelance@example.com"}); err != nil || !saved {
@@ -88,6 +93,35 @@ func TestSwitchStopsWhenGitConfigFails(t *testing.T) {
 	}
 	if ssh.cleared != 0 || ssh.added != "" {
 		t.Fatalf("SSH agent changed after Git failure: %+v", ssh)
+	}
+}
+
+func TestSwitchOnlyTouchesSavedAccountKeys(t *testing.T) {
+	accounts := &models.Accounts{
+		Work:     models.Account{Username: "me", Email: "work@example.com", SSHKeyPath: "/k/work"},
+		Personal: models.Account{Username: "me", Email: "me@example.com", SSHKeyPath: "/k/personal"},
+	}
+	ssh := &testSSH{loaded: map[string]bool{"/k/work.pub": true, "/k/mine.pub": true}}
+	service := NewAccountService(&testStorage{accounts}, &testGit{}, ssh)
+
+	if err := service.Switch(models.PersonalMode); err != nil {
+		t.Fatal(err)
+	}
+	if ssh.cleared != 0 || len(ssh.removed) != 1 || ssh.removed[0] != "/k/work" || ssh.added != "/k/personal" {
+		t.Fatalf("switch to personal: %+v", ssh)
+	}
+	if !ssh.loaded["/k/mine.pub"] {
+		t.Fatal("switch removed a key gituser doesn't manage")
+	}
+
+	// Already loaded: don't add it again, that would re-prompt for the passphrase.
+	ssh.added = ""
+	ssh.loaded["/k/personal.pub"] = true
+	if err := service.Switch(models.PersonalMode); err != nil {
+		t.Fatal(err)
+	}
+	if ssh.added != "" {
+		t.Fatalf("re-added loaded key %q", ssh.added)
 	}
 }
 

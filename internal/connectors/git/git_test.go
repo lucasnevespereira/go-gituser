@@ -61,6 +61,22 @@ func TestSetConfigRepairsMultiValuedName(t *testing.T) {
 	}
 }
 
+func TestSetConfigErrorsReadForHumans(t *testing.T) {
+	account := &models.Account{Username: "Jane Doe", Email: "jane@example.com"}
+
+	t.Setenv("GIT_CONFIG_GLOBAL", filepath.Join(t.TempDir(), "missing-dir", "gitconfig"))
+	err := NewGitConnector().SetConfig(account)
+	if err == nil || !strings.HasPrefix(err.Error(), "couldn't set your Git username: could not lock config file") {
+		t.Fatalf("unwritable config error = %v", err)
+	}
+
+	t.Setenv("PATH", "")
+	err = NewGitConnector().SetConfig(account)
+	if err == nil || err.Error() != "couldn't set your Git username: git is not installed or not in PATH" {
+		t.Fatalf("missing git error = %v", err)
+	}
+}
+
 func TestSetConfigWithoutSigningKeyClearsPreviousKey(t *testing.T) {
 	useTempGlobalConfig(t)
 	c := NewGitConnector()

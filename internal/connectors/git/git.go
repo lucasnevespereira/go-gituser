@@ -31,33 +31,47 @@ func (c *Connector) ReadConfig() *models.Account {
 
 func (c *Connector) SetConfig(account *models.Account) error {
 	// --replace-all also repairs keys that older versions left with several values.
-	if err := run("--replace-all", "user.name", account.Username); err != nil {
+	if err := run("set your Git username", "--replace-all", "user.name", account.Username); err != nil {
 		return err
 	}
 	fmt.Println("👤 " + account.Username + " was set as username")
 
-	if err := run("--replace-all", "user.email", account.Email); err != nil {
+	if err := run("set your Git email", "--replace-all", "user.email", account.Email); err != nil {
 		return err
 	}
 	fmt.Println("📧 " + account.Email + " was set as email")
 
 	if account.SigningKeyID == "" {
-		// A leftover key from the previous account would make `gituser now` miss this one.
-		if err := run("--unset-all", "user.signingkey"); err != nil && exitCode(err) != 5 {
-			return err
-		}
-		return run("--replace-all", "commit.gpgsign", "false")
+		return disableSigning()
 	}
 
-	if err := run("--replace-all", "user.signingkey", account.SigningKeyID); err != nil {
+	if err := run("set your GPG signing key", "--replace-all", "user.signingkey", account.SigningKeyID); err != nil {
 		return err
 	}
 	fmt.Println("🔑 " + account.SigningKeyID + " was set as gpg signing key")
 
-	if err := run("--replace-all", "commit.gpgsign", "true"); err != nil {
+	if err := run("enable commit signing", "--replace-all", "commit.gpgsign", "true"); err != nil {
 		return err
 	}
 	fmt.Println("✅ Commit signing enabled")
+	return nil
+}
+
+func disableSigning() error {
+	wasSigning := get("commit.gpgsign") == "true"
+
+	// A leftover key from the previous account would make `gituser now` miss this one.
+	if get("user.signingkey") != "" {
+		if err := run("remove the previous GPG signing key", "--unset-all", "user.signingkey"); err != nil {
+			return err
+		}
+	}
+	if err := run("disable commit signing", "--replace-all", "commit.gpgsign", "false"); err != nil {
+		return err
+	}
+	if wasSigning {
+		fmt.Println("🔓 Commit signing disabled")
+	}
 	return nil
 }
 
@@ -66,18 +80,20 @@ func get(key string) string {
 	return strings.TrimSpace(string(out))
 }
 
-func run(args ...string) error {
+// run returns an error that says what failed in plain words, followed by
+// git's own reason without its "error:" prefix.
+func run(what string, args ...string) error {
 	out, err := exec.Command("git", append([]string{"config", "--global"}, args...)...).CombinedOutput()
-	if err != nil {
-		return fmt.Errorf("git config %s: %w: %s", strings.Join(args, " "), err, strings.TrimSpace(string(out)))
+	if err == nil {
+		return nil
 	}
-	return nil
-}
-
-func exitCode(err error) int {
-	var exitErr *exec.ExitError
-	if errors.As(err, &exitErr) {
-		return exitErr.ExitCode()
+	if errors.Is(err, exec.ErrNotFound) {
+		return fmt.Errorf("couldn't %s: git is not installed or not in PATH", what)
 	}
-	return -1
+	reason := err.Error()
+	lines := strings.Split(strings.TrimSpace(string(out)), "\n")
+	if last := lines[len(lines)-1]; last != "" {
+		reason = strings.TrimPrefix(strings.TrimPrefix(last, "error: "), "fatal: ")
+	}
+	return fmt.Errorf("couldn't %s: %s", what, reason)
 }

@@ -83,6 +83,17 @@ git checkout -b <branch-name>
 
 Now in this branch you can code your changes 😀
 
+## Run tests and lint
+
+Before opening a pull request, run what CI runs:
+
+```
+go test ./...
+make lint
+```
+
+`make lint` formats the code with `gofmt` and needs [golangci-lint](https://golangci-lint.run/welcome/install/).
+
 ## Submitting your changes
 
 To submit your changes, use the traditional `git add` && `git commit -m`

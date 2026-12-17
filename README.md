@@ -53,7 +53,7 @@ GitUser helps you switch between different git accounts effortlessly. It automat
 Whether you're pushing to school projects, personal repos, or work-related codebases, GitUser makes sure you're always using the right identity with a single command.
 
 <div align="center">
-<img src="assets/demo.png" alt="demo" width="600" heigth="400" style="border-radius: 20px; padding: 10px;" />
+<img src="assets/demo.png" alt="demo" width="600" style="border-radius: 20px; padding: 10px;" />
 </div>
 
 ## What It Automates
@@ -127,7 +127,7 @@ go install github.com/lucasnevespereira/go-gituser@latest
 
 ### Manual Installation
 
-Make sur your bin path is in your `$PATH`, you can check in your `.zshrc` or `.bash` file.
+Make sure your bin path is in your `$PATH`, you can check in your `.zshrc` or `.bash` file.
 
 _e.g_
 
@@ -150,6 +150,8 @@ Setup your accounts:
 ```bash
 gituser setup
 ```
+
+Press Ctrl-C at any prompt to cancel. The account you were filling in isn't saved; accounts you finished stay saved.
 
 Switch between accounts:
 
@@ -182,6 +184,7 @@ gituser now
 | `gituser info`         | Display all configured accounts                                |
 | **SSH Management**     |                                                                |
 | `gituser ssh list`     | List SSH keys currently loaded                                 |
+| `gituser ssh clear`    | Remove all SSH keys from the agent                             |
 | `gituser ssh discover` | Find existing SSH keys on your system                          |
 | `gituser ssh test`     | Test SSH connections to GitHub/GitLab                          |
 | `gituser ssh guide`    | Show SSH setup guide                                           |
@@ -189,6 +192,7 @@ gituser now
 | `gituser help`         | Show help information                                          |
 | `gituser manual`       | Show detailed manual                                           |
 | `gituser quickstart`   | Show quick start guide                                         |
+| `gituser version`      | Show the installed version                                     |
 
 ## Advanced Features
 
@@ -198,12 +202,14 @@ GitUser automatically handles SSH keys for each account:
 
 - **Auto-discovery** - Finds existing SSH keys on your system
 - **Key generation** - Helps create new SSH keys during setup
-- **Automatic switching** - Loads the correct SSH key when switching accounts
+- **Automatic switching** - Loads the account's SSH key and removes the keys of your other saved accounts. Keys you added yourself stay loaded, and a key that's already loaded isn't added again, so you aren't asked for its passphrase twice
 - **Connection testing** - Verifies SSH setup works with GitHub/GitLab
 
 ### GPG Signing
 
 Configure different GPG keys for each account to enable signed commits with proper identity verification.
+
+Switching to an account without a GPG key turns commit signing off and removes the previous signing key, so commits aren't signed with another account's key.
 
 ## Contributing
 

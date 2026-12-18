@@ -95,7 +95,7 @@ func (s *AccountJSONStorage) SaveAccounts(accounts *models.Accounts) error {
 		return errors.Wrap(err, "storage.WriteAccountsData.json.MarshalIndent")
 	}
 
-	err = os.WriteFile(accountsFile, file, os.ModePerm)
+	err = os.WriteFile(accountsFile, file, 0600)
 	if err != nil {
 		return errors.Wrap(err, "storage.WriteAccountsData.writeFile")
 	}
@@ -118,11 +118,8 @@ func ensureLocalConfigDir() (string, error) {
 		return "", errors.Wrap(err, "storage.ensureLocalConfigDir.UserHomeDir")
 	}
 	configDir := homeDir + gituserConfigPath
-	if _, err := os.Stat(configDir); errors.Is(err, os.ErrNotExist) {
-		err := os.MkdirAll(configDir, os.ModePerm)
-		if err != nil {
-			return "", errors.Wrap(err, "storage.ensureLocalConfigDir.MkdirAll")
-		}
+	if err := os.MkdirAll(configDir, 0700); err != nil {
+		return "", errors.Wrap(err, "storage.ensureLocalConfigDir.MkdirAll")
 	}
 
 	return configDir, nil
@@ -137,16 +134,13 @@ func getLocalFile(filename string) (string, error) {
 	localDataFile := localConfigDir + filename
 	_, err = os.Stat(localDataFile)
 	if os.IsNotExist(err) {
-		createdFile, err := os.Create(localDataFile)
-		if err != nil {
+		if err := os.WriteFile(localDataFile, []byte("{}"), 0600); err != nil {
 			return "", errors.Wrap(err, "storage.getLocalFile.create")
 		}
-
-		_, err = createdFile.WriteString("{}")
-		if err != nil {
-			return "", errors.Wrap(err, "storage.getLocalFile.write")
-		}
 	}
+	// Versions before 1.9.1 created these readable by other users. Best effort: not worth failing over.
+	_ = os.Chmod(localConfigDir, 0700)
+	_ = os.Chmod(localDataFile, 0600)
 	return localDataFile, nil
 }
 

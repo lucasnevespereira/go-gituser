@@ -181,12 +181,14 @@ var sshTestCmd = &cobra.Command{
 		for _, service := range services {
 			fmt.Printf("\n🔗 Testing %s connection...\n", service.name)
 
-			cmd := exec.Command("ssh", "-T", "-o", "StrictHostKeyChecking=no", service.host)
+			cmd := exec.Command("ssh", "-T",
+				"-o", "StrictHostKeyChecking=accept-new",
+				"-o", "BatchMode=yes",
+				service.host)
 			output, err := cmd.CombinedOutput()
 			outputStr := string(output)
 
-			if strings.Contains(outputStr, "successfully authenticated") ||
-				strings.Contains(outputStr, "You've successfully authenticated") {
+			if sshAuthSucceeded(outputStr) {
 				fmt.Printf("   ✅ %s connection successful!\n", service.name)
 			} else if err != nil {
 				fmt.Printf("   ❌ %s connection failed\n", service.name)
@@ -201,4 +203,10 @@ var sshTestCmd = &cobra.Command{
 		fmt.Println("   2. Check that your SSH key is loaded: gituser ssh list")
 		fmt.Println("   3. Run setup again: gituser setup")
 	},
+}
+
+// GitHub exits 1 even when the key works, so match the greeting, not the exit code.
+func sshAuthSucceeded(output string) bool {
+	return strings.Contains(output, "successfully authenticated") ||
+		strings.Contains(output, "Welcome to GitLab")
 }

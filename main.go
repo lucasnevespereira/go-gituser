@@ -1,4 +1,4 @@
-// Release builds, Homebrew and the old go install path build from the root. Users should install cmd/gituser.
+// Don't delete: release, Homebrew and the old go install path build from here.
 package main
 
 import (

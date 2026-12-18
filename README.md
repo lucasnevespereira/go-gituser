@@ -103,7 +103,7 @@ brew install lucasnevespereira/tools/gituser
 ### Go Install
 
 ```bash
-go install github.com/lucasnevespereira/go-gituser@latest
+go install github.com/lucasnevespereira/go-gituser/cmd/gituser@latest
 ```
 
 ### Manual Installation

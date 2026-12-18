@@ -183,7 +183,6 @@ var sshTestCmd = &cobra.Command{
 
 			cmd := exec.Command("ssh", "-T",
 				"-o", "StrictHostKeyChecking=accept-new",
-				"-o", "BatchMode=yes",
 				service.host)
 			output, err := cmd.CombinedOutput()
 			outputStr := string(output)

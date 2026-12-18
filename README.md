@@ -2,11 +2,11 @@
   <img src="assets/inline-logo.png" alt="logo" width="400" style="padding: 20px;" />
   <h3><em>Switch between git accounts easily</em></h3>
   <p>
-    <a href="https://github.com/lucasnevespereira/go-gituser/releases/latest"><img src="https://img.shields.io/github/v/release/lucasnevespereira/go-gituser?logo=github" alt="Latest release" /></a>
-    <a href="https://github.com/lucasnevespereira/go-gituser/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/lucasnevespereira/go-gituser/ci.yml?branch=main&label=ci&logo=github" alt="CI status" /></a>
-    <a href="go.mod"><img src="https://img.shields.io/github/go-mod/go-version/lucasnevespereira/go-gituser?label=go&logo=go&logoColor=white" alt="Go version" /></a>
+    <a href="https://github.com/lucasnevespereira/go-gituser/releases/latest"><img src="https://img.shields.io/github/v/release/lucasnevespereira/go-gituser" alt="Latest release" /></a>
+    <a href="https://github.com/lucasnevespereira/go-gituser/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/lucasnevespereira/go-gituser/ci.yml?branch=main&label=ci" alt="CI status" /></a>
+    <a href="go.mod"><img src="https://img.shields.io/github/go-mod/go-version/lucasnevespereira/go-gituser?label=go" alt="Go version" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/github/license/lucasnevespereira/go-gituser" alt="MIT license" /></a>
-    <a href="https://github.com/sponsors/lucasnevespereira"><img src="https://img.shields.io/badge/-sponsor-ea4aaa?logo=githubsponsors&logoColor=white" alt="Sponsor" /></a>
+    <a href="https://github.com/sponsors/lucasnevespereira"><img src="https://img.shields.io/badge/-sponsor-555?logo=githubsponsors&logoColor=ea4aaa" alt="Sponsor" /></a>
   </p>
 </div>
 

@@ -2,30 +2,11 @@
   <img src="assets/inline-logo.png" alt="logo" width="400" style="padding: 20px;" />
   <h3><em>Switch between git accounts easily</em></h3>
   <p>
-    <a href="https://github.com/lucasnevespereira/go-gituser/releases/latest">
-      <img src="https://img.shields.io/github/v/release/lucasnevespereira/go-gituser?style=flat&logo=github" alt="Latest Release" />
-    </a>
-    <a href="https://github.com/lucasnevespereira/go-gituser/actions/workflows/release.yml">
-      <img src="https://github.com/lucasnevespereira/go-gituser/actions/workflows/release.yml/badge.svg" alt="Build Status" />
-    </a>
-    <a href="https://github.com/lucasnevespereira/go-gituser/stargazers">
-      <img src="https://img.shields.io/github/stars/lucasnevespereira/go-gituser?style=flat&logo=github" alt="Stars" />
-    </a>
-    <a href="https://github.com/lucasnevespereira/go-gituser/network/members">
-      <img src="https://img.shields.io/github/forks/lucasnevespereira/go-gituser?style=flat&logo=github" alt="Forks" />
-    </a>
-    <a href="https://github.com/lucasnevespereira/go-gituser/issues">
-      <img src="https://img.shields.io/github/issues/lucasnevespereira/go-gituser?style=flat&logo=github" alt="Issues" />
-    </a>
-    <a href="https://github.com/lucasnevespereira/go-gituser/graphs/contributors">
-      <img src="https://img.shields.io/github/contributors/lucasnevespereira/go-gituser?style=flat&logo=github" alt="Contributors" />
-    </a>
-    <a href="https://github.com/sponsors/lucasnevespereira">
-      <img src="https://img.shields.io/badge/Sponsor-GitHub-333333?style=flat&logo=github&logoColor=white" alt="Sponsor" />
-    </a>
-    <a href="LICENSE">
-      <img src="https://img.shields.io/badge/License-MIT-green.svg?style=flat" alt="MIT License" />
-    </a>
+    <a href="https://github.com/lucasnevespereira/go-gituser/releases/latest"><img src="https://img.shields.io/github/v/release/lucasnevespereira/go-gituser" alt="Latest release" /></a>
+    <a href="https://github.com/lucasnevespereira/go-gituser/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/lucasnevespereira/go-gituser/ci.yml?branch=main&label=ci" alt="CI status" /></a>
+    <a href="go.mod"><img src="https://img.shields.io/github/go-mod/go-version/lucasnevespereira/go-gituser?label=go" alt="Go version" /></a>
+    <a href="LICENSE"><img src="https://img.shields.io/github/license/lucasnevespereira/go-gituser" alt="MIT license" /></a>
+    <a href="https://github.com/sponsors/lucasnevespereira"><img src="https://img.shields.io/badge/-sponsor-555?logo=githubsponsors&logoColor=ea4aaa" alt="Sponsor" /></a>
   </p>
 </div>
 

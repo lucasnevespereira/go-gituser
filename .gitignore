@@ -9,8 +9,8 @@ accounts.db
 bin/
 dist/
 
-gituser
-go-gituser
+/gituser
+/go-gituser
 
 data/accounts.json
 

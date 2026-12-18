@@ -63,3 +63,47 @@ func TestGetAccountByUsernameKeepsBuiltInPriority(t *testing.T) {
 		t.Fatalf("lookup returned %q, want work account", account.Email)
 	}
 }
+
+func TestAccountsFileIsPrivate(t *testing.T) {
+	assertModes := func(t *testing.T, home string) {
+		t.Helper()
+		configDir := filepath.Join(home, ".config", "gituser")
+		for path, want := range map[string]os.FileMode{
+			configDir: 0700,
+			filepath.Join(configDir, AccountsStorageFile): 0600,
+		} {
+			info, err := os.Stat(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := info.Mode().Perm(); got != want {
+				t.Errorf("%s mode = %o, want %o", path, got, want)
+			}
+		}
+	}
+
+	t.Run("new install", func(t *testing.T) {
+		home := t.TempDir()
+		t.Setenv("HOME", home)
+		if err := NewAccountJSONStorage(AccountsStorageFile).SaveAccounts(&models.Accounts{}); err != nil {
+			t.Fatal(err)
+		}
+		assertModes(t, home)
+	})
+
+	t.Run("existing install is tightened", func(t *testing.T) {
+		home := t.TempDir()
+		t.Setenv("HOME", home)
+		configDir := filepath.Join(home, ".config", "gituser")
+		if err := os.MkdirAll(configDir, 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(configDir, AccountsStorageFile), []byte("{}"), 0644); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := NewAccountJSONStorage(AccountsStorageFile).GetAccounts(); err != nil {
+			t.Fatal(err)
+		}
+		assertModes(t, home)
+	})
+}

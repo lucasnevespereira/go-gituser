@@ -19,7 +19,6 @@ type ISSHConnector interface {
 	IsKeyLoaded(keyPath string) bool
 	ValidateKeyPath(keyPath string) error
 
-	GetDefaultKeyPath() string
 	StartSSHAgent() error
 
 	GetPublicKeyContent(publicKeyPath string) (string, error)
@@ -176,30 +175,6 @@ func (s *SSHConnector) ValidateKeyPath(keyPath string) error {
 	}
 
 	return nil
-}
-
-func (s *SSHConnector) GetDefaultKeyPath() string {
-	homeDir, err := os.UserHomeDir()
-	if err != nil {
-		return ""
-	}
-
-	// Check common SSH key locations
-	commonKeys := []string{
-		"id_rsa",
-		"id_ed25519",
-		"id_ecdsa",
-		"id_dsa",
-	}
-
-	for _, keyName := range commonKeys {
-		keyPath := filepath.Join(homeDir, ".ssh", keyName)
-		if _, err := os.Stat(keyPath); err == nil {
-			return keyPath
-		}
-	}
-
-	return filepath.Join(homeDir, ".ssh", "id_rsa") // Default fallback
 }
 
 func (s *SSHConnector) StartSSHAgent() error {

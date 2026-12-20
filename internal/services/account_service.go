@@ -14,7 +14,6 @@ type IAccountService interface {
 	Switch(mode string) error
 	GetSavedAccounts() (*models.Accounts, error)
 	GetCurrentGitAccount() *models.Account
-	CheckSavedAccount(account *models.Account) (bool, error)
 	SaveAccounts(accounts *models.Accounts) error
 	SwitchSSHKey(account *models.Account) error
 }
@@ -80,24 +79,6 @@ func (s *AccountService) GetCurrentGitAccount() *models.Account {
 	}
 
 	return currGitAccount
-}
-
-func (s *AccountService) CheckSavedAccount(account *models.Account) (bool, error) {
-	savedAccounts, err := s.GetSavedAccounts()
-	if err != nil {
-		fmt.Println("Error getting saved accounts:", err)
-		return false, err
-	}
-
-	found := false
-	savedAccounts.ForEachConfigured(func(_ string, saved models.Account) bool {
-		if saved.Username == account.Username && saved.Email == account.Email {
-			found = true
-			return false
-		}
-		return true
-	})
-	return found, nil
 }
 
 func (s *AccountService) SaveAccounts(accounts *models.Accounts) error {

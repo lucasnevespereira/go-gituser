@@ -16,7 +16,6 @@ const (
 
 type IAccountJSONStorage interface {
 	GetAccounts() (*models.Accounts, error)
-	GetAccountByUsername(username string) (*models.Account, error)
 	SaveAccounts(accounts *models.Accounts) error
 }
 
@@ -46,41 +45,6 @@ func (s *AccountJSONStorage) GetAccounts() (*models.Accounts, error) {
 	}
 
 	return &accounts, nil
-}
-
-func (s *AccountJSONStorage) GetAccountByUsername(username string) (*models.Account, error) {
-	accounts, err := s.GetAccounts()
-	if err != nil {
-		return nil, err
-	}
-
-	// Keep the lookup priority used by account files before custom modes existed.
-	if accounts.Personal.Username == username {
-		return &accounts.Personal, nil
-	}
-	if accounts.Work.Username == username {
-		return &accounts.Work, nil
-	}
-	if accounts.School.Username == username {
-		return &accounts.School, nil
-	}
-
-	var found *models.Account
-	accounts.ForEachConfigured(func(mode string, account models.Account) bool {
-		if mode == models.PersonalMode || mode == models.WorkMode || mode == models.SchoolMode {
-			return true
-		}
-		if account.Username == username {
-			found = &account
-			return false
-		}
-		return true
-	})
-	if found != nil {
-		return found, nil
-	}
-
-	return nil, errors.New("account not found")
 }
 
 func (s *AccountJSONStorage) SaveAccounts(accounts *models.Accounts) error {

@@ -12,6 +12,9 @@ import (
 func useTempGlobalConfig(t *testing.T) {
 	t.Helper()
 	t.Setenv("GIT_CONFIG_GLOBAL", filepath.Join(t.TempDir(), "gitconfig"))
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	// Away from this repo, whose own config would be read too.
+	t.Chdir(t.TempDir())
 }
 
 func getAll(t *testing.T, key string) []string {
@@ -91,5 +94,41 @@ func TestSetConfigWithoutSigningKeyClearsPreviousKey(t *testing.T) {
 	}
 	if got := getAll(t, "commit.gpgsign"); len(got) != 1 || got[0] != "false" {
 		t.Fatalf("commit.gpgsign = %q, want [false]", got)
+	}
+}
+
+func TestRepoIdentity(t *testing.T) {
+	useTempGlobalConfig(t)
+	c := NewGitConnector()
+	if err := c.SetConfig(&models.Account{Username: "me", Email: "me@example.com"}); err != nil {
+		t.Fatal(err)
+	}
+	git := func(args ...string) {
+		t.Helper()
+		if out, err := exec.Command("git", args...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+
+	if c.RepoSetsIdentity() {
+		t.Fatal("identity reported as set by a repo outside of one")
+	}
+	git("init", "-q")
+	if got := c.ReadConfig(); got.Email != "me@example.com" || c.RepoSetsIdentity() {
+		t.Fatalf("repo without an identity: %+v, want the global one", got)
+	}
+
+	git("config", "user.email", "work@example.com")
+	git("config", "user.signingkey", "REPOKEY")
+	if got := c.ReadConfig(); got.Username != "me" || got.Email != "work@example.com" || !c.RepoSetsIdentity() {
+		t.Fatalf("repo with its own email: %+v", got)
+	}
+
+	// Switching manages the global config: a repo's signing key must not matter.
+	if err := c.SetConfig(&models.Account{Username: "me", Email: "me@example.com"}); err != nil {
+		t.Fatalf("switch inside a repo with its own signing key: %v", err)
+	}
+	if got := c.ReadConfig().SigningKeyID; got != "REPOKEY" {
+		t.Fatalf("switch changed the repo's signing key to %q", got)
 	}
 }

@@ -161,7 +161,7 @@ gituser now
 | `gituser school`       | Switch to school account                                       |
 | `gituser <mode>`       | Switch to a configured custom account                          |
 | **Information**        |                                                                |
-| `gituser now`          | Show current active account                                    |
+| `gituser now`          | Show the account Git uses in the current directory             |
 | `gituser info`         | Display all configured accounts                                |
 | **SSH Management**     |                                                                |
 | `gituser ssh list`     | List SSH keys currently loaded                                 |

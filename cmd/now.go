@@ -15,7 +15,7 @@ import (
 var nowCmd = &cobra.Command{
 	Use:   "now",
 	Short: "Print the current git account",
-	Long:  "Print the current git account you are using",
+	Long:  "Print the git account used in the current directory. A repo that sets its own identity wins over the global one.",
 	Run: func(cmd *cobra.Command, args []string) {
 		accountStorage := storage.NewAccountJSONStorage(storage.AccountsStorageFile)
 		gitConnector := git.NewGitConnector()
@@ -34,7 +34,14 @@ var nowCmd = &cobra.Command{
 			return
 		}
 
+		fromRepo := gitConnector.RepoSetsIdentity()
 		modes := matchingModes(savedAccounts, currGitAccount)
+		if len(modes) == 0 && fromRepo {
+			// The repo may set only a name and email, and inherit another account's signing key.
+			identity := *currGitAccount
+			identity.SigningKeyID = ""
+			modes = matchingModes(savedAccounts, &identity)
+		}
 		switch len(modes) {
 		case 0:
 			logger.ReadUnsavedGitAccount(currGitAccount)
@@ -42,6 +49,9 @@ var nowCmd = &cobra.Command{
 			logger.ReadCurrentAccountData(currGitAccount, modes[0])
 		default:
 			logger.ReadMatchingAccountsData(currGitAccount, modes)
+		}
+		if fromRepo {
+			logger.PrintIdentityFromRepo()
 		}
 	},
 }

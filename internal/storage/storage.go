@@ -2,10 +2,10 @@ package storage
 
 import (
 	"encoding/json"
-	"github.com/lucasnevespereira/go-gituser/internal/logger"
-	"github.com/lucasnevespereira/go-gituser/internal/models"
 	"os"
 
+	"github.com/lucasnevespereira/go-gituser/internal/logger"
+	"github.com/lucasnevespereira/go-gituser/internal/models"
 	"github.com/pkg/errors"
 )
 
@@ -34,15 +34,14 @@ func (s *AccountJSONStorage) GetAccounts() (*models.Accounts, error) {
 		return nil, err
 	}
 
-	data, err := readFileData(accountsFile)
+	data, err := os.ReadFile(accountsFile)
 	if err != nil {
-		return nil, err
+		return nil, errors.Wrap(err, "can't read accounts file")
 	}
 
 	var accounts models.Accounts
-	err = json.Unmarshal(data, &accounts)
-	if err != nil {
-		return nil, err
+	if err := json.Unmarshal(data, &accounts); err != nil {
+		return nil, errors.Wrapf(err, "can't read %s", accountsFile)
 	}
 
 	return &accounts, nil
@@ -142,12 +141,4 @@ func getLocalFile(filename string) (string, error) {
 	_ = os.Chmod(localConfigDir, 0700)
 	_ = os.Chmod(localDataFile, 0600)
 	return localDataFile, nil
-}
-
-func readFileData(filename string) ([]byte, error) {
-	data, err := os.ReadFile(filename)
-	if err != nil {
-		return []byte{}, errors.Wrap(err, "storage.ReadFileData")
-	}
-	return data, nil
 }

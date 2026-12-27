@@ -32,7 +32,7 @@ func NewAccountService(accountStorage storage.IAccountJSONStorage, gitConnector 
 func (s *AccountService) Switch(mode string) error {
 	savedAccounts, err := s.GetSavedAccounts()
 	if err != nil {
-		return models.ErrNoAccountFound
+		return err
 	}
 	targetAccount, ok := savedAccounts.Get(mode)
 	if !ok {

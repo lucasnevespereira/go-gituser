@@ -24,7 +24,7 @@ var nowCmd = &cobra.Command{
 
 		savedAccounts, err := accountService.GetSavedAccounts()
 		if err != nil {
-			logger.PrintErrorExecutingMode()
+			logger.PrintError(err)
 			os.Exit(1)
 		}
 

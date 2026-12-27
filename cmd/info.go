@@ -1,7 +1,6 @@
 package cmd
 
 import (
-	"fmt"
 	"github.com/lucasnevespereira/go-gituser/internal/connectors/git"
 	"github.com/lucasnevespereira/go-gituser/internal/connectors/ssh"
 	"github.com/lucasnevespereira/go-gituser/internal/logger"
@@ -23,8 +22,7 @@ var infoCmd = &cobra.Command{
 		accountService := services.NewAccountService(accountStorage, gitConnector, sshConnector)
 		savedAccounts, err := accountService.GetSavedAccounts()
 		if err != nil {
-			fmt.Println(err)
-			logger.PrintErrorExecutingMode()
+			logger.PrintError(err)
 			os.Exit(1)
 		}
 		logger.ReadAccountsData(savedAccounts)

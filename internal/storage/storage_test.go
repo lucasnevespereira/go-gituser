@@ -3,6 +3,7 @@ package storage
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/lucasnevespereira/go-gituser/internal/models"
@@ -82,4 +83,20 @@ func TestAccountsFileIsPrivate(t *testing.T) {
 		}
 		assertModes(t, home)
 	})
+}
+
+func TestConfigDirErrorIsPlain(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	if err := os.WriteFile(filepath.Join(home, ".config"), nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	_, err := NewAccountJSONStorage(AccountsStorageFile).GetAccounts()
+	if err == nil {
+		t.Fatal("expected an error when the config directory can't be created")
+	}
+	if got := err.Error(); !strings.HasPrefix(got, "can't open accounts file: mkdir ") {
+		t.Fatalf("unexpected error %q", got)
+	}
 }

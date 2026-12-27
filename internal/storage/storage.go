@@ -69,7 +69,7 @@ func (s *AccountJSONStorage) SaveAccounts(accounts *models.Accounts) error {
 func (s *AccountJSONStorage) readAccountsFile() (string, error) {
 	dataFile, err := getLocalFile(s.file)
 	if err != nil {
-		return "", fmt.Errorf("storage.readAccountsFile.getLocalFile: %w", err)
+		return "", fmt.Errorf("can't open accounts file: %w", err)
 	}
 
 	return dataFile, nil
@@ -78,11 +78,11 @@ func (s *AccountJSONStorage) readAccountsFile() (string, error) {
 func ensureLocalConfigDir() (string, error) {
 	homeDir, err := os.UserHomeDir()
 	if err != nil {
-		return "", fmt.Errorf("storage.ensureLocalConfigDir.UserHomeDir: %w", err)
+		return "", err
 	}
 	configDir := homeDir + gituserConfigPath
 	if err := os.MkdirAll(configDir, 0700); err != nil {
-		return "", fmt.Errorf("storage.ensureLocalConfigDir.MkdirAll: %w", err)
+		return "", err
 	}
 
 	return configDir, nil
@@ -91,14 +91,14 @@ func ensureLocalConfigDir() (string, error) {
 func getLocalFile(filename string) (string, error) {
 	localConfigDir, err := ensureLocalConfigDir()
 	if err != nil {
-		return "", fmt.Errorf("storage.getLocalFile.ensureLocalConfigDir: %w", err)
+		return "", err
 	}
 
 	localDataFile := localConfigDir + filename
 	_, err = os.Stat(localDataFile)
 	if os.IsNotExist(err) {
 		if err := os.WriteFile(localDataFile, []byte("{}"), 0600); err != nil {
-			return "", fmt.Errorf("storage.getLocalFile.create: %w", err)
+			return "", err
 		}
 	}
 	// Versions before 1.9.1 created these readable by other users. Best effort: not worth failing over.

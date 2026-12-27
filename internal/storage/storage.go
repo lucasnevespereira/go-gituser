@@ -2,11 +2,10 @@ package storage
 
 import (
 	"encoding/json"
+	"fmt"
 	"github.com/lucasnevespereira/go-gituser/internal/logger"
 	"github.com/lucasnevespereira/go-gituser/internal/models"
 	"os"
-
-	"github.com/pkg/errors"
 )
 
 const (
@@ -16,7 +15,6 @@ const (
 
 type IAccountJSONStorage interface {
 	GetAccounts() (*models.Accounts, error)
-	GetAccountByUsername(username string) (*models.Account, error)
 	SaveAccounts(accounts *models.Accounts) error
 }
 
@@ -48,56 +46,21 @@ func (s *AccountJSONStorage) GetAccounts() (*models.Accounts, error) {
 	return &accounts, nil
 }
 
-func (s *AccountJSONStorage) GetAccountByUsername(username string) (*models.Account, error) {
-	accounts, err := s.GetAccounts()
-	if err != nil {
-		return nil, err
-	}
-
-	// Keep the lookup priority used by account files before custom modes existed.
-	if accounts.Personal.Username == username {
-		return &accounts.Personal, nil
-	}
-	if accounts.Work.Username == username {
-		return &accounts.Work, nil
-	}
-	if accounts.School.Username == username {
-		return &accounts.School, nil
-	}
-
-	var found *models.Account
-	accounts.ForEachConfigured(func(mode string, account models.Account) bool {
-		if mode == models.PersonalMode || mode == models.WorkMode || mode == models.SchoolMode {
-			return true
-		}
-		if account.Username == username {
-			found = &account
-			return false
-		}
-		return true
-	})
-	if found != nil {
-		return found, nil
-	}
-
-	return nil, errors.New("account not found")
-}
-
 func (s *AccountJSONStorage) SaveAccounts(accounts *models.Accounts) error {
 	accountsFile, err := s.readAccountsFile()
 	if err != nil {
-		return errors.Wrap(err, "storage.WriteAccountsData.GetAccountsDataFile")
+		return fmt.Errorf("storage.WriteAccountsData.GetAccountsDataFile: %w", err)
 	}
 
 	file, err := json.MarshalIndent(accounts, "", " ")
 	if err != nil {
 		logger.PrintErrorWithMessage(err, "json.MarshalIndent")
-		return errors.Wrap(err, "storage.WriteAccountsData.json.MarshalIndent")
+		return fmt.Errorf("storage.WriteAccountsData.json.MarshalIndent: %w", err)
 	}
 
 	err = os.WriteFile(accountsFile, file, 0600)
 	if err != nil {
-		return errors.Wrap(err, "storage.WriteAccountsData.writeFile")
+		return fmt.Errorf("storage.WriteAccountsData.writeFile: %w", err)
 	}
 
 	return nil
@@ -106,7 +69,7 @@ func (s *AccountJSONStorage) SaveAccounts(accounts *models.Accounts) error {
 func (s *AccountJSONStorage) readAccountsFile() (string, error) {
 	dataFile, err := getLocalFile(s.file)
 	if err != nil {
-		return "", errors.Wrap(err, "storage.readAccountsFile.getLocalFile")
+		return "", fmt.Errorf("storage.readAccountsFile.getLocalFile: %w", err)
 	}
 
 	return dataFile, nil
@@ -115,11 +78,11 @@ func (s *AccountJSONStorage) readAccountsFile() (string, error) {
 func ensureLocalConfigDir() (string, error) {
 	homeDir, err := os.UserHomeDir()
 	if err != nil {
-		return "", errors.Wrap(err, "storage.ensureLocalConfigDir.UserHomeDir")
+		return "", fmt.Errorf("storage.ensureLocalConfigDir.UserHomeDir: %w", err)
 	}
 	configDir := homeDir + gituserConfigPath
 	if err := os.MkdirAll(configDir, 0700); err != nil {
-		return "", errors.Wrap(err, "storage.ensureLocalConfigDir.MkdirAll")
+		return "", fmt.Errorf("storage.ensureLocalConfigDir.MkdirAll: %w", err)
 	}
 
 	return configDir, nil
@@ -128,14 +91,14 @@ func ensureLocalConfigDir() (string, error) {
 func getLocalFile(filename string) (string, error) {
 	localConfigDir, err := ensureLocalConfigDir()
 	if err != nil {
-		return "", errors.Wrap(err, "storage.getLocalFile.ensureLocalConfigDir")
+		return "", fmt.Errorf("storage.getLocalFile.ensureLocalConfigDir: %w", err)
 	}
 
 	localDataFile := localConfigDir + filename
 	_, err = os.Stat(localDataFile)
 	if os.IsNotExist(err) {
 		if err := os.WriteFile(localDataFile, []byte("{}"), 0600); err != nil {
-			return "", errors.Wrap(err, "storage.getLocalFile.create")
+			return "", fmt.Errorf("storage.getLocalFile.create: %w", err)
 		}
 	}
 	// Versions before 1.9.1 created these readable by other users. Best effort: not worth failing over.
@@ -147,7 +110,7 @@ func getLocalFile(filename string) (string, error) {
 func readFileData(filename string) ([]byte, error) {
 	data, err := os.ReadFile(filename)
 	if err != nil {
-		return []byte{}, errors.Wrap(err, "storage.ReadFileData")
+		return []byte{}, fmt.Errorf("storage.ReadFileData: %w", err)
 	}
 	return data, nil
 }

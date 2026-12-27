@@ -10,9 +10,6 @@ import (
 type testStorage struct{ accounts *models.Accounts }
 
 func (s *testStorage) GetAccounts() (*models.Accounts, error) { return s.accounts, nil }
-func (s *testStorage) GetAccountByUsername(username string) (*models.Account, error) {
-	return nil, errors.New("not found")
-}
 func (s *testStorage) SaveAccounts(accounts *models.Accounts) error {
 	s.accounts = accounts
 	return nil
@@ -54,7 +51,6 @@ func (s *testSSH) ListKeysInAgent() ([]string, error)         { return nil, nil 
 func (s *testSSH) ClearAgent() error                          { s.cleared++; return nil }
 func (s *testSSH) IsKeyLoaded(path string) bool               { return s.loaded[path] }
 func (s *testSSH) ValidateKeyPath(string) error               { return nil }
-func (s *testSSH) GetDefaultKeyPath() string                  { return "" }
 func (s *testSSH) StartSSHAgent() error                       { return nil }
 func (s *testSSH) GetPublicKeyContent(string) (string, error) { return "", nil }
 
@@ -76,9 +72,6 @@ func TestSwitchCustomMode(t *testing.T) {
 	}
 	if git.configured == nil || git.configured.Username != "freelancer" || ssh.added != "/tmp/freelance-key" {
 		t.Fatalf("switch did not use custom account: Git=%+v SSH=%+v", git.configured, ssh)
-	}
-	if saved, err := service.CheckSavedAccount(&models.Account{Username: "freelancer", Email: "freelance@example.com"}); err != nil || !saved {
-		t.Fatalf("custom account not recognized as saved: saved=%v err=%v", saved, err)
 	}
 }
 

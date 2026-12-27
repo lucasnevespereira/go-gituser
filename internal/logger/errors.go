@@ -7,10 +7,6 @@ import (
 	"github.com/fatih/color"
 )
 
-func PrintErrorExecutingMode() {
-	fmt.Fprintf(os.Stderr, color.RedString("error: ")+"%v\n", "something went wrong executing this mode 😭")
-}
-
 func PrintError(err error) {
 	fmt.Fprintf(os.Stderr, color.RedString("error: ")+"%v\n", err)
 }

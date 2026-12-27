@@ -11,6 +11,7 @@ import (
 
 type IConnector interface {
 	ReadConfig() *models.Account
+	RepoSetsIdentity() bool
 	SetConfig(account *models.Account) error
 }
 
@@ -20,13 +21,19 @@ func NewGitConnector() IConnector {
 	return &Connector{}
 }
 
-// ReadConfig returns the global Git identity. Unset keys come back empty.
+// ReadConfig returns the identity Git uses in the current directory, where a
+// repo's own config wins over the global one. Unset keys come back empty.
 func (c *Connector) ReadConfig() *models.Account {
 	return &models.Account{
 		Username:     get("user.name"),
 		Email:        get("user.email"),
 		SigningKeyID: get("user.signingkey"),
 	}
+}
+
+// RepoSetsIdentity reports whether the current repo's config sets a name or email.
+func (c *Connector) RepoSetsIdentity() bool {
+	return get("user.name", "--local") != "" || get("user.email", "--local") != ""
 }
 
 func (c *Connector) SetConfig(account *models.Account) error {
@@ -58,10 +65,10 @@ func (c *Connector) SetConfig(account *models.Account) error {
 }
 
 func disableSigning() error {
-	wasSigning := get("commit.gpgsign") == "true"
+	wasSigning := get("commit.gpgsign", "--global") == "true"
 
 	// A leftover key from the previous account would make `gituser now` miss this one.
-	if get("user.signingkey") != "" {
+	if get("user.signingkey", "--global") != "" {
 		if err := run("remove the previous GPG signing key", "--unset-all", "user.signingkey"); err != nil {
 			return err
 		}
@@ -75,8 +82,10 @@ func disableSigning() error {
 	return nil
 }
 
-func get(key string) string {
-	out, _ := exec.Command("git", "config", "--global", "--get", key).Output()
+// get reads the value Git would use here, or only one scope's with --global or --local.
+func get(key string, scope ...string) string {
+	args := append([]string{"config"}, scope...)
+	out, _ := exec.Command("git", append(args, "--get", key)...).Output()
 	return strings.TrimSpace(string(out))
 }
 

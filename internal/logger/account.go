@@ -83,6 +83,10 @@ func ReadUnsavedGitAccount(account *models.Account) {
 	fmt.Println("This account is " + color.YellowString("unsaved") + ". Run <gituser setup> to save it to a " + color.CyanString("mode"))
 }
 
+func PrintIdentityFromRepo() {
+	fmt.Println("This repo sets its own identity, so your global account isn't used here.")
+}
+
 func PrintSwitched(mode string) {
 	fmt.Println("✅ Switched to " + color.CyanString(mode))
 }

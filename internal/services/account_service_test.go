@@ -25,6 +25,7 @@ func (g *testGit) ReadConfig() *models.Account {
 	copy := g.current
 	return &copy
 }
+func (g *testGit) RepoSetsIdentity() bool { return false }
 func (g *testGit) SetConfig(account *models.Account) error {
 	if g.err != nil {
 		return g.err

@@ -36,7 +36,14 @@ func Execute() {
 	if err == nil {
 		registerCustomModes(accounts)
 	}
-	if err := rootCmd.Execute(); err != nil {
-		os.Exit(1)
+	if execErr := rootCmd.Execute(); execErr == nil {
+		return
 	}
+	if err != nil {
+		// A failed read can make a saved custom mode look like an unknown command.
+		if _, _, findErr := rootCmd.Find(os.Args[1:]); findErr != nil {
+			logger.PrintError(err)
+		}
+	}
+	os.Exit(1)
 }

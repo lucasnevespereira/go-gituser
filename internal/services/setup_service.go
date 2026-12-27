@@ -73,7 +73,7 @@ const (
 func (s *SetupService) SetupAccounts() error {
 	savedAccounts, err := s.accountService.GetSavedAccounts()
 	if err != nil {
-		return models.ErrSetupAccounts
+		return err
 	}
 
 	for {
@@ -176,7 +176,7 @@ func (s *SetupService) chooseCustomModeToDelete(accounts *models.Accounts) error
 func (s *SetupService) DeleteCustomMode(mode string) error {
 	accounts, err := s.accountService.GetSavedAccounts()
 	if err != nil {
-		return models.ErrSetupAccounts
+		return err
 	}
 	return s.confirmAndDeleteCustomMode(accounts, mode)
 }
